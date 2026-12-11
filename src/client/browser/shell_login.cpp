@@ -164,8 +164,10 @@ extern "C" EMSCRIPTEN_KEEPALIVE void mu_key(int down, int vk, int ch) {
 static int g_stickDown = 0;
 static int g_leftDown = 0;
 static int g_cursorSet = 0;
+static int touchMode = 0; // 1: basic attack, 2: current skill
 
 extern "C" EMSCRIPTEN_KEEPALIVE void mu_stick(int x, int y) {
+    if (touchMode && (x || y)) return; // One world-action cursor.
     if (x > 100) x = 100;
     if (x < -100) x = -100;
     if (y > 100) y = 100;
@@ -258,6 +260,261 @@ extern "C" EMSCRIPTEN_KEEPALIVE void mu_lbutton(int down) {
         g_leftDown = 0;
         g_leftRelease = 1;
     }
+}
+
+// Touch combat uses normal mouse combat, including the server's range, mana,
+// weapon and safe-zone checks. Keep synthetic press edges until a world tick
+// reads them; mobile taps can start and end between two ticks.
+static int touchButton = 0;
+static bool touchPending = false;
+static bool touchHeld = false;
+
+static int touch_skill() {
+    if (SceneFlag != 5 || !Hero || !CharacterAttribute) return 0;
+    const unsigned slot = static_cast<unsigned char>(Hero[913]);
+    return slot < 60 ? reinterpret_cast<const BYTE*>(CharacterAttribute)[87 + slot] : 0;
+}
+
+static bool touch_ready() {
+    return SceneFlag == 5 && Hero && !Hero[0x2fd] && !DAT_00559c84
+        && !DAT_083a7c24 && !DAT_055ca018 && DAT_07e11d1c <= 30;
+}
+
+// Touch click state is independent of desktop mouse and gamepad input.
+static bool canvasPending = false, canvasReady = false;
+static bool canvasHeld = false, canvasPressed = false, canvasTicked = false;
+static bool canvasNpcClick = false;
+
+static void release_world_pointer(bool discardClick) {
+    if (canvasPressed) {
+        if (discardClick && g_leftDown) {
+            g_leftDown = 0;
+            g_leftRelease = 0;
+            Input_OnWindowMessage(WM_LBUTTONUP, 0, 0);
+            DAT_083a413c = 0;
+        } else {
+            mu_lbutton(0);
+        }
+    }
+    canvasPressed = canvasTicked = canvasNpcClick = false;
+}
+
+extern "C" EMSCRIPTEN_KEEPALIVE int mu_world_pointer(int action) {
+    if (action == 2) {
+        release_world_pointer(true);
+        canvasPending = canvasReady = canvasHeld = false;
+        return 1;
+    }
+    if (SceneFlag != 5) return 0;
+    if (action == 1) {
+        if (!canvasPressed) {
+            canvasPending = canvasHeld = true;
+            canvasReady = false;
+        }
+    } else if (action == 0) {
+        canvasHeld = false;
+    } else if (action == 3 && canvasPending) {
+        canvasReady = false; // The finger moved; the scene must pick again.
+    }
+    return 1;
+}
+
+void mu_touch_hover_ready() {
+    if (canvasPending) canvasReady = true;
+}
+
+extern "C" EMSCRIPTEN_KEEPALIVE int mu_mobile_allocate(int stat) {
+    if (!touch_ready() || !CharacterAttribute || stat < 0 || stat >= 4) return 0;
+    if (!*reinterpret_cast<const WORD*>(static_cast<const BYTE*>(CharacterAttribute) + 84)) return 0;
+    BYTE packet[] = {0xC1, 5, 0xF3, 0x06, static_cast<BYTE>(stat)};
+    gNetwork.Send(packet, sizeof(packet));
+    return 1;
+}
+
+// Reuse the solo server's existing GM command and limit: no free Zen in
+// ordinary play, no direct mutation of the character or save data.
+extern "C" EMSCRIPTEN_KEEPALIVE int mu_mobile_zen(int command, int amount) {
+    if (!touch_ready() || DAT_07eaa118 || DAT_07eaa119) return 0;
+    if (ChatTime > 0x32) return 0;
+    char text[32];
+    if (command == 1) {
+        if (amount < 1 || amount > 100000000) return 0;
+        snprintf(text, sizeof(text), "/addmoney %d", amount);
+    } else if (command == 2 || command == 3) {
+        snprintf(text, sizeof(text), "/gm %s", command == 2 ? "on" : "off");
+    } else {
+        return 0;
+    }
+    if (ChatTime && strcmp(DAT_05826adc, text) == 0) return 0;
+    SendChat(text);
+    return 1;
+}
+
+// A large Talk button also works when the NPC's model is hard to tap on a
+// phone. Use the game's normal interaction handler and only nearby NPCs.
+extern "C" EMSCRIPTEN_KEEPALIVE int mu_mobile_talk() {
+    if (!touch_ready() || !DAT_07abf5d0 || ShopOpened || WarehouseOpened || DAT_07eaa11b)
+        return 0;
+    const float hx = *reinterpret_cast<const float*>(Hero + 0x10);
+    const float hy = *reinterpret_cast<const float*>(Hero + 0x14);
+    float nearest = 400.0f * 400.0f;
+    int target = -1;
+    const auto* entities = reinterpret_cast<const BYTE*>(DAT_07abf5d0);
+    for (int i = 0; i < 400; ++i) {
+        const auto* npc = entities + i * 0x394;
+        if (!npc[0] || npc[0x84] != 4 || !npc[0x160] || npc[0x2fd] || npc[747] < 230) continue;
+        const float dx = *reinterpret_cast<const float*>(npc + 0x10) - hx;
+        const float dy = *reinterpret_cast<const float*>(npc + 0x14) - hy;
+        const float d2 = dx * dx + dy * dy;
+        if (d2 < nearest) {
+            nearest = d2;
+            target = i;
+        }
+    }
+    if (target < 0) return 0;
+    DAT_00559c70 = target;
+    Hero[0x2ed] = 2; // NPC interact action.
+    Action(reinterpret_cast<uintptr_t>(Hero), reinterpret_cast<uintptr_t>(Hero));
+    Hero[0x2ed] = 0;
+    return 1;
+}
+
+static void sync_mobile_character(bool ready) {
+    if (!ready || !CharacterAttribute || !DAT_07cf1ffc) return;
+    const auto* attr = reinterpret_cast<const BYTE*>(CharacterAttribute);
+    const int values[] = {*reinterpret_cast<const WORD*>(attr + 84),
+        *reinterpret_cast<const WORD*>(attr + 20), *reinterpret_cast<const WORD*>(attr + 22),
+        *reinterpret_cast<const WORD*>(attr + 24), *reinterpret_cast<const WORD*>(attr + 26),
+        static_cast<int>(*reinterpret_cast<const DWORD*>(static_cast<const BYTE*>(DAT_07cf1ffc) + 0x548))};
+    static int previous[6] = {-1, -1, -1, -1, -1, -1};
+    if (memcmp(values, previous, sizeof(values)) == 0) return;
+    memcpy(previous, values, sizeof(values));
+    EM_ASM({
+        if (window.muTouchCharacter) window.muTouchCharacter([$0, $1, $2, $3, $4, $5]);
+    }, values[0], values[1], values[2], values[3], values[4], values[5]);
+}
+
+static void touch_release_button() {
+    if (touchButton == 1) {
+        Input_OnWindowMessage(WM_LBUTTONUP, 0, 0);
+        DAT_083a413c = 0; // Not a confirmation click on a dialog.
+    } else if (touchButton == 2) {
+        Input_OnWindowMessage(WM_RBUTTONUP, 0, 0);
+    }
+    touchButton = 0;
+}
+
+extern "C" EMSCRIPTEN_KEEPALIVE void mu_touch_combat(int mode, int action) {
+    if (action == 2) {
+        touchMode = 0;
+        touchHeld = touchPending = false;
+        touch_release_button();
+    } else if (action == 0 && mode == touchMode) {
+        touchHeld = false;
+    } else if (action == 1 && (mode == 1 || mode == 2) && touch_ready()) {
+        if (mode == 2 && !touch_skill()) return;
+        touch_release_button();
+        touchMode = mode;
+        touchHeld = touchPending = true;
+    }
+}
+
+// Same entity pool and monster/visibility checks as Mouse_UpdateHoverTargets.
+// Do not acquire a player, NPC, dead mob, or monster across a roof boundary.
+static int touch_nearest_monster() {
+    if (!DAT_07abf5d0 || !Hero || Hero[0x34e]) return -1;
+    constexpr int count = 400;
+    constexpr int stride = 0x394;
+    const float hx = *reinterpret_cast<const float*>(Hero + 0x10);
+    const float hy = *reinterpret_cast<const float*>(Hero + 0x14);
+    float closest = 700.0f * 700.0f; // Search within seven terrain tiles.
+    const int map = gMapManager.GetCurrentMap();
+    const int roof = map == 0 ? 4 : map == 2 ? 3 : -1;
+    int selected = -1;
+    const auto* pool = reinterpret_cast<const BYTE*>(DAT_07abf5d0);
+    for (int i = 0; i < count; ++i) {
+        const BYTE* mob = pool + i * stride;
+        if (!mob[0] || mob[0x84] != 2 || !mob[0x160] || mob[0x2fd] || mob[0x34e]
+            || !(_DAT_00552580 < *reinterpret_cast<const float*>(mob + 0x168))) continue;
+        const float* p = reinterpret_cast<const float*>(mob + 0x10);
+        const float dx = p[0] - hx, dy = p[1] - hy;
+        const float d2 = dx * dx + dy * dy;
+        if (!(d2 < closest)) continue;
+        if (roof >= 0) {
+            const int tx = static_cast<int>(p[0] / 100), ty = static_cast<int>(p[1] / 100);
+            if (tx < 0 || tx > 255 || ty < 0 || ty > 255) continue;
+            if (TerrainMappingLayer1[tx + 256 * ty] == roof && DAT_07e118e8 != static_cast<DWORD>(roof)) continue;
+        }
+        closest = d2;
+        selected = i;
+    }
+    return selected;
+}
+
+void mu_touch_world_tick() {
+    if (canvasPending && canvasReady) {
+        canvasPending = canvasReady = false;
+        canvasPressed = true;
+        canvasNpcClick = SelectedNpc >= 0 && !ShopOpened && !WarehouseOpened
+            && !InventoryOpened && !DAT_07eaa11b;
+        mu_lbutton(1);
+    }
+    if (canvasPressed) canvasTicked = true;
+    if (!touchMode) return;
+    if (!touch_ready() || (!touchHeld && !touchPending) || (touchMode == 2 && !touch_skill())) {
+        mu_touch_combat(0, 2);
+        return;
+    }
+
+    const int target = touch_nearest_monster();
+    if (touchPending && touchMode == 1 && target < 0) {
+        EM_ASM({ if (window.muTouchHint) window.muTouchHint($0); }, Hero[0x34e] != 0);
+    }
+    touchPending = false;
+    if (touchMode == 1 && target < 0) {
+        touch_release_button();
+        return; // No accidental movement or NPC clicks.
+    }
+
+    // The camera/picking matrix may have been replaced by the HUD render.
+    // Supply the entity directly; keep the cursor in the world for UI hit tests.
+    DAT_083a427c = 320;
+    DAT_083a4278 = 240;
+    SelectedCharacter = target;
+    SelectedNpc = SelectedItem = SelectedOperate = -1;
+    if (touchMode == 1 && (touchButton != 1 || !DAT_083a42c4)) {
+        g_leftRelease = 0;
+        Input_OnWindowMessage(WM_LBUTTONDOWN, 0, 0);
+    } else if (touchMode == 2 && (touchButton != 2 || !DAT_083a42ac)) {
+        g_rightRelease = 0;
+        Input_OnWindowMessage(WM_RBUTTONDOWN, 0, 0);
+    }
+    touchButton = touchMode;
+}
+
+void mu_touch_world_end() {
+    // Merchants can open during this very tick. Do not deliver the initiating
+    // tap (or its release latch) to an item that just appeared under it.
+    if (canvasNpcClick) release_world_pointer(true);
+    // Keep the native held flag between ticks only while the thumb remains
+    // held. The next tick can then refresh the target or consume a quick tap.
+    if (!touchHeld) {
+        touch_release_button();
+        touchMode = 0;
+    }
+}
+
+static void sync_touch_controls() {
+    static int oldReady = -1, oldSkill = -1, oldPanel = -1;
+    const int ready = touch_ready(), skill = ready && touch_skill() != 0;
+    const int panel = ShopOpened || WarehouseOpened || InventoryOpened || DAT_07eaa116
+        || DAT_07eaa11b;
+    if (ready == oldReady && skill == oldSkill && panel == oldPanel) return;
+    oldPanel = panel;
+    oldReady = ready;
+    oldSkill = skill;
+    if (!ready) mu_touch_combat(0, 2);
+    EM_ASM({ if (window.muTouchState) window.muTouchState($0, $1, $2); }, ready, skill, panel);
 }
 
 static void install_draw_fix(void) {
@@ -369,6 +626,10 @@ static void frame(void) {
     }
     Scene_Dispatch((HDC)1);
     apply_query_pass();
+    sync_touch_controls();
+    sync_mobile_character(touch_ready());
+    if (SceneFlag != 5) mu_world_pointer(2);
+    if (canvasTicked && !canvasHeld) release_world_pointer(false);
     mu_mesh_flush();
 
     if (SceneFlag != before || LoginSubState != sub) {

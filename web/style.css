@@ -421,21 +421,33 @@ header.mu-topbar {
   }
 }
 
+@media (pointer: coarse) {
+  header.mu-topbar {
+    padding-left: calc(10px + env(safe-area-inset-left));
+    padding-right: calc(10px + env(safe-area-inset-right));
+    padding-top: env(safe-area-inset-top);
+    height: calc(40px + env(safe-area-inset-top));
+    overflow-x: auto;
+  }
+
+  .mu-topbar-left, .mu-topbar-right { flex-shrink: 0; }
+  .mu-btn-text, .mu-btn-icon-ext { display: none; }
+}
+
 /* === Mobile / Touch Virtual Controls === */
-#muKeyBtn, #muKeys, #muStick, #muRBtn {
+#muKeyBtn, #muKeys {
   display: none;
 }
 
 @media (pointer: coarse), (max-width: 900px) {
   #muKeyBtn { display: flex; }
-  #muStick { display: block; }
-  #muRBtn { display: flex; }
+  #muCombat:not([hidden]) { display: block; }
 }
 
 #muKeyBtn {
   position: fixed;
-  right: 10px;
-  top: 42%;
+  right: calc(10px + env(safe-area-inset-right));
+  top: max(56px, calc(46px + env(safe-area-inset-top)));
   z-index: 8;
   width: 46px;
   height: 46px;
@@ -495,56 +507,124 @@ header.mu-topbar {
 #muKeys button.space { flex: 4; }
 #muKeys button.lit { background: #4f566b; color: #fff; }
 
-#muStick {
-  position: fixed;
-  left: max(14px, env(safe-area-inset-left));
-  top: auto;
-  bottom: max(12px, env(safe-area-inset-bottom));
-  z-index: 6;
-  width: 128px;
-  height: 128px;
+/* The controls float above the world, leaving the original HUD tappable. */
+#muCombat {
+  display: none;
+  --mu-control-bottom: calc(max(54px, 13vh) + env(safe-area-inset-bottom));
+  --mu-stick-size: clamp(74px, 20vmin, 110px);
+  --mu-attack-size: clamp(64px, 17vmin, 88px);
+  --mu-skill-size: clamp(46px, 12vmin, 60px);
+}
+
+html:has(#muKeys.on) #muCombat,
+html:has(.mu-modal.open) #muCombat {
+  visibility: hidden;
+}
+
+#muStick, .mu-combat-btn {
+  box-sizing: border-box;
   border-radius: 50%;
-  background: rgba(18, 20, 28, 0.4);
-  border: 2px solid rgba(255, 255, 255, 0.2);
   touch-action: none;
   user-select: none;
   -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
 }
+
+#muStick {
+  position: fixed;
+  display: grid;
+  place-items: center;
+  left: calc(14px + env(safe-area-inset-left));
+  bottom: var(--mu-control-bottom);
+  z-index: 6;
+  width: var(--mu-stick-size);
+  height: var(--mu-stick-size);
+  color: #c3cfe9;
+  background: radial-gradient(circle, #263a56b3, #101725d9);
+  border: 1px solid #849cbe;
+  box-shadow: inset 0 0 0 5px #10172585, 0 4px 14px #0009;
+}
+
+#muStick span { opacity: .55; pointer-events: none; }
 
 #muStickKnob {
   position: absolute;
-  left: 50%;
-  top: 50%;
-  width: 54px;
-  height: 54px;
-  margin: -27px 0 0 -27px;
+  inset: 28%;
+  border: 1px solid #a8bfd6;
   border-radius: 50%;
-  background: rgba(220, 225, 235, 0.85);
+  background: radial-gradient(circle at 35% 30%, #d5e5f6, #506a88 80%);
+  box-shadow: 0 2px 7px #000b;
   pointer-events: none;
 }
 
-#muRBtn {
+.mu-action-cluster {
   position: fixed;
-  right: 10px;
-  top: calc(42% + 58px);
-  z-index: 8;
-  width: 64px;
-  height: 64px;
-  padding: 0;
-  border-radius: 50%;
-  border: 1px solid rgba(255, 255, 255, 0.2);
-  background: rgba(18, 20, 28, 0.85);
-  color: #eee;
-  align-items: center;
-  justify-content: center;
-  touch-action: none;
-  user-select: none;
-  -webkit-user-select: none;
+  right: calc(14px + env(safe-area-inset-right));
+  bottom: var(--mu-control-bottom);
+  display: flex;
+  align-items: flex-start;
+  gap: 7px;
+  z-index: 6;
+  pointer-events: none;
 }
 
-#muRBtn.on {
-  background: rgba(185, 28, 28, 0.9);
+.mu-combat-btn {
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 1px;
+  padding: 0;
+  border: 1px solid var(--rim);
+  background: radial-gradient(circle at 50% 30%, var(--shine), #101421ef);
+  box-shadow: inset 0 0 0 3px #14151d85, 0 4px 14px #0009;
+  color: var(--ink);
+  font: 700 11px/1.2 system-ui, sans-serif;
+  pointer-events: auto;
 }
+
+.mu-combat-btn svg { width: 23px; height: 23px; }
+.mu-combat-btn.on { filter: brightness(1.35); transform: scale(.94); }
+.mu-combat-btn:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
+.mu-combat-btn:disabled { opacity: .68; filter: grayscale(.8); }
+
+#muAttack {
+  --rim: #e9b975;
+  --ink: #ffe5b7;
+  --shine: #74512fef;
+  width: var(--mu-attack-size);
+  height: var(--mu-attack-size);
+  margin-top: 19px;
+}
+
+#muAttack svg { width: 28px; height: 28px; }
+
+#muSkill {
+  --rim: #91b2ff;
+  --ink: #e0edff;
+  --shine: #44468aef;
+  width: var(--mu-skill-size);
+  height: var(--mu-skill-size);
+}
+
+#muCombatHint {
+  margin: 0;
+  position: fixed;
+  max-width: min(65vw, 300px);
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: calc(var(--mu-control-bottom) + var(--mu-stick-size) + 8px);
+  z-index: 6;
+  border-radius: 8px;
+  padding: 6px 10px;
+  background: #141922e8;
+  color: #fff;
+  font: 600 12px/1.35 system-ui, sans-serif;
+  text-align: center;
+  pointer-events: none;
+}
+
+canvas#canvas { touch-action: none; }
 
 /* ==========================================================================
    Modern Strict Preloader (Clean Dark Theme - Zero Gaudy Yellow)
@@ -1427,3 +1507,56 @@ kbd {
   box-shadow: 0 0 10px rgba(244, 63, 94, 0.3);
 }
 
+
+/* Phone character sheet: real stats and balance, with thumb-sized buttons. */
+#muCharacterOpen, #muTalk {
+  position: fixed;
+  top: max(56px, calc(46px + env(safe-area-inset-top)));
+  right: calc(64px + env(safe-area-inset-right));
+  z-index: 7;
+  min-height: 44px;
+  padding: 0 13px;
+}
+#muTalk { right: auto; left: calc(14px + env(safe-area-inset-left)); }
+#muCharacterOpen, #muTalk, #muCharacter button {
+  border: 1px solid #667d9b;
+  border-radius: 10px;
+  background: #1c283b;
+  color: #e7efff;
+  font: 600 14px system-ui, sans-serif;
+  touch-action: manipulation;
+}
+#muCharacter button:disabled { opacity: .5; }
+#muCharacter {
+  box-sizing: border-box;
+  width: min(94vw, 420px);
+  max-height: min(90vh, 500px);
+  overflow: auto;
+  padding: 14px 18px;
+  border: 1px solid #566984;
+  border-radius: 16px;
+  background: #141d2c;
+  color: #e7efff;
+  box-shadow: 0 12px 55px #000b;
+  font: 14px/1.3 system-ui, sans-serif;
+}
+#muCharacter::backdrop { background: #03070bb5; }
+.mu-char-header, .mu-char-summary, .mu-char-actions {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+}
+.mu-char-header h2 { margin: 0; font-size: 21px; }
+.mu-char-summary { padding: 8px 0; color: #c9d7ee; flex-wrap: wrap; }
+.mu-char-summary b { color: #ffd991; }
+.mu-char-stats {
+  display: grid; grid-template-columns: 1fr minmax(32px,auto) 44px;
+  align-items: center; gap: 3px 10px;
+}
+.mu-char-stats output { text-align: right; font-variant-numeric: tabular-nums; }
+#muCharacter button { min-height: 44px; min-width: 44px; padding: 0 9px; }
+.mu-char-solo { margin-top: 9px; padding-top: 7px; border-top: 1px solid #52617a; }
+.mu-char-solo summary { cursor: pointer; padding: 5px 0; }
+.mu-char-solo p, #muCharStatus { margin: 6px 0; }
+.mu-char-actions { flex-wrap: wrap; justify-content: flex-start; }
+#muCharStatus:empty { display: none; }
+#muCombat.panel-open #muStick, #muCombat.panel-open .mu-action-cluster,
+#muCombat.panel-open #muTalk, #muCombat.panel-open #muCharacterOpen { visibility: hidden; }

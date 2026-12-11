@@ -217,7 +217,11 @@ Replace-Once $js @"
                 err('WARNING: Unhandled ``pname`` in call to ``glTexEnvf``.');
 "@
 
-Replace-Once $js "GLImmediate.MAX_TEXTURES = Math.min(maxTextureUnits, 28);" "GLImmediate.MAX_TEXTURES = Math.min(maxTextureUnits, 4);"
+$oldMaxTextures = "GLImmediate.MAX_TEXTURES = Math.min(maxTextureUnits, 28);"
+if (-not [IO.File]::ReadAllText($js).Contains($oldMaxTextures)) {
+    $oldMaxTextures = "GLImmediate.MAX_TEXTURES = Math.min(Module['GL_MAX_TEXTURE_IMAGE_UNITS'] || GLctx.getParameter(GLctx.MAX_TEXTURE_IMAGE_UNITS), 28);"
+}
+Replace-Once $js $oldMaxTextures ($oldMaxTextures.Replace(", 28);", ", 4);"))
 
 Replace-Once $js @"
                   var attribLoc = GLImmediate.TEXTURE0+i;

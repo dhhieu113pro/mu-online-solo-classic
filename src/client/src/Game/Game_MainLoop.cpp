@@ -150,7 +150,18 @@ void __cdecl Game_MainLoop(HDC param_1)
         // Dispatch per-state game logic
         if (SceneFlag == 2) { Game_SceneUpdate();     CHK("ML/post_SceneUpdate"); }
         if (SceneFlag == 4) { Game_EnterWorldTick();  CHK("ML/post_EnterWorld"); }
-        if (SceneFlag == 5) { Game_CharSelectTick();  CHK("ML/post_CharSelectTick"); }
+        if (SceneFlag == 5) {
+#ifdef __EMSCRIPTEN__
+            extern void mu_touch_world_tick();
+            extern void mu_touch_world_end();
+            mu_touch_world_tick();
+#endif
+            Game_CharSelectTick();
+#ifdef __EMSCRIPTEN__
+            mu_touch_world_end();
+#endif
+            CHK("ML/post_CharSelectTick");
+        }
 
         // IDA 0x52626B: cinco pasos de fisica por frame con fTime = 0.005
         // (0x3BA3D70A).  Ademas del recorrido de la lista (vacia en el 0.97k:

@@ -101,6 +101,13 @@ mu-online-solo-classic/
 
 ---
 
+## Playing on a phone
+
+Use the left joystick to move, the large **Attack** button for a basic hit,
+and **Skill** to cast the ability selected in the game. Open **Character** to
+spend points or see your Zen, and use **Talk** when next to a merchant. See
+[mobile controls and test steps](docs/MOBILE-CONTROLS.md).
+
 ## 🛠️ Building the WebAssembly Server
 
 ### Prerequisites

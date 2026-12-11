@@ -11,7 +11,7 @@
       gtag('config', 'G-WBJ27663Y2');
     </script>
     <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <title>MU Online Solo Classic</title>
     <script>
       (function () {
@@ -67,7 +67,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800;900&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="style.css?v=login114">
+    <link rel="stylesheet" href="style.css?v=login116">
   </head>
   <body>
     <!-- Fullscreen MU Preloader -->
@@ -293,10 +293,11 @@
             <div class="mu-guide-grid">
               <div class="mu-guide-card">
                 <div class="mu-guide-card-head">Movement & Combat</div>
+                <p>On phones, drag the left joystick. Use Attack to strike a nearby monster, or Skill to cast the skill selected in the original skill bar. Release the combat button to steer again.</p>
                 <ul class="mu-hotkey-list">
                   <li><span class="mu-key-combo"><kbd>Left Click</kbd></span><span>Move, pick up items, interact with NPCs</span></li>
                   <li><span class="mu-key-combo"><kbd>Right Click</kbd></span><span>Cast selected spell or combat skill</span></li>
-                  <li><span class="mu-key-combo"><kbd>Auto Button</kbd></span><span>Toggle AFK auto-attack (continuous combat skill)</span></li>
+                  <li><span class="mu-key-combo"><kbd>Auto Button</kbd></span><span>Toggle AFK auto-attack (separate from touch combat)</span></li>
                   <li><span class="mu-key-combo"><kbd>Ctrl</kbd> + <kbd>Click</kbd></span><span>Player vs Player (PvP) attack force mode</span></li>
                 </ul>
               </div>
@@ -639,14 +640,50 @@
     <div id="status">Starting…</div>
     <pre id="log"></pre>
     <canvas id="canvas" width="640" height="480" tabindex="-1" oncontextmenu="return false"></canvas>
-    <div id="muStick" aria-label="Move"><div id="muStickKnob"></div></div>
-    <button id="muRBtn" type="button" aria-label="Right mouse">
-      <svg width="28" height="28" viewBox="0 0 28 28" fill="none" stroke="currentColor" stroke-width="1.6">
-        <rect x="7" y="3" width="14" height="22" rx="7"></rect>
-        <path d="M14 3v9h7"></path>
-        <path d="M15 6.5h4.2" stroke-width="2.4"></path>
-      </svg>
-    </button>
+    <div id="muCombat" hidden aria-label="Touch controls">
+      <div id="muStick" aria-label="Movement joystick">
+        <span aria-hidden="true">✦</span><div id="muStickKnob"></div>
+      </div>
+      <div class="mu-action-cluster">
+        <button id="muSkill" class="mu-combat-btn" type="button" aria-label="Cast selected skill" disabled>
+          <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M13 2 5 13h6l-1 9 9-12h-6l1-8Z" stroke-linejoin="round"/></svg>
+          <span>Skill</span>
+        </button>
+        <button id="muAttack" class="mu-combat-btn" type="button" aria-label="Basic attack">
+          <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M7 14V8a1.5 1.5 0 0 1 3 0v3-5a1.5 1.5 0 0 1 3 0v5-4a1.5 1.5 0 0 1 3 0v5-3a1.5 1.5 0 0 1 3 0v6c0 3-1 5-3 6h-5c-2-1-4-4-6-7a1.5 1.5 0 0 1 2-2l2 2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          <span>Attack</span>
+        </button>
+      </div>
+      <button id="muTalk" type="button">Talk</button>
+      <button id="muCharacterOpen" type="button" aria-haspopup="dialog">Character</button>
+      <p id="muCombatHint" role="status" hidden></p>
+    </div>
+    <dialog id="muCharacter" aria-labelledby="muCharacterTitle">
+      <div class="mu-char-header">
+        <h2 id="muCharacterTitle">Character</h2>
+        <form method="dialog"><button type="submit" aria-label="Close character">×</button></form>
+      </div>
+      <div class="mu-char-summary">
+        <span><b id="muPoints">0</b> unspent points</span>
+        <span><b id="muZen">0</b> Zen</span>
+      </div>
+      <div class="mu-char-stats">
+        <span>Strength</span><output id="muStat0">0</output><button type="button" data-stat="0" aria-label="Add strength" disabled>+</button>
+        <span>Agility</span><output id="muStat1">0</output><button type="button" data-stat="1" aria-label="Add agility" disabled>+</button>
+        <span>Vitality</span><output id="muStat2">0</output><button type="button" data-stat="2" aria-label="Add vitality" disabled>+</button>
+        <span>Energy</span><output id="muStat3">0</output><button type="button" data-stat="3" aria-label="Add energy" disabled>+</button>
+      </div>
+      <details class="mu-char-solo">
+        <summary>Solo testing</summary>
+        <p>Game master mode is required to add test Zen. It changes only this solo save.</p>
+        <div class="mu-char-actions">
+          <button type="button" data-zen-command="2">GM on</button>
+          <button type="button" data-zen-command="3">GM off</button>
+          <button type="button" data-zen-command="1">+10,000 Zen</button>
+        </div>
+      </details>
+      <p id="muCharStatus" role="status"></p>
+    </dialog>
     <button id="muKeyBtn" type="button" aria-label="Keyboard">
       <svg width="26" height="18" viewBox="0 0 26 18" fill="none" stroke="currentColor" stroke-width="1.6">
         <rect x="1" y="1" width="24" height="16" rx="2"></rect>
@@ -713,15 +750,15 @@
     </div>
 
     <!-- Unthrottled Background Worker Timer (AFK Progression Support) -->
-    <script src="bg_timer.js?v=login114"></script>
+    <script src="bg_timer.js?v=login116"></script>
 
     <!-- Preloader Lifecycle & Dynamic Particles -->
-    <script src="preloader.js?v=login114"></script>
+    <script src="preloader.js?v=login116"></script>
 
     <!-- Application Controller & Client/Server Worker Bridge -->
-    <script src="app.js?v=login114"></script>
+    <script src="app.js?v=login116"></script>
 
     <!-- WebGL2 WebAssembly Game Client Core -->
-    <script async type="text/javascript" src="shell_login.js?t=login114"></script>
+    <script async type="text/javascript" src="shell_login.js?t=login116"></script>
   </body>
 </html>

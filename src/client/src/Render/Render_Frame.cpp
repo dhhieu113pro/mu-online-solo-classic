@@ -636,6 +636,10 @@ void Render_Scene3D(void)
     glPopMatrix();
 
     Mouse_UpdateHoverTargets();                              // EntityInfo / CharPreview overlay
+#ifdef __EMSCRIPTEN__
+    extern void mu_touch_hover_ready();
+    mu_touch_hover_ready();
+#endif
 
     // ── 7. 2D HUD ─────────────────────────────────────────────────────────────
     GL_Begin2D();                              // BeginBitmap (Ortho2D)

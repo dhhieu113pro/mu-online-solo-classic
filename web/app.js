@@ -4,7 +4,7 @@
  * ============================================================================
  */
 
-const BUILD_VERSION = window.BUILD_VERSION = 'login114';
+const BUILD_VERSION = window.BUILD_VERSION = 'login116';
 
 // ── 1. Virtual Touch Controls & On-Screen Keyboard ──────────────────────────
 
@@ -81,112 +81,305 @@ window.muInstallKeys = function () {
 };
 
 window.muInstallTouch = function () {
-  var stick = document.getElementById('muStick');
-  var knob = document.getElementById('muStickKnob');
-  var rbtn = document.getElementById('muRBtn');
-  if (!stick || stick._mu) return;
-  stick._mu = 1;
-  var radius = 40;
-  var lastX = 0, lastY = 0, timer = 0, pid = -1;
+  const controls = document.getElementById('muCombat');
+  // Asset versions must match: old clients don't have the combat bridge.
+  if (!controls || controls.dataset.installed || !Module._mu_touch_combat) return;
+  controls.dataset.installed = 'true';
 
-  function stickSend() {
-    if (typeof Module !== 'undefined' && Module._mu_stick)
-      Module._mu_stick(lastX | 0, lastY | 0);
+  const stick = document.getElementById('muStick');
+  const knob = document.getElementById('muStickKnob');
+  const attack = document.getElementById('muAttack');
+  const skill = document.getElementById('muSkill');
+  const hint = document.getElementById('muCombatHint');
+  const media = matchMedia('(pointer: coarse), (max-width: 900px)');
+  const keys = document.getElementById('muKeys');
+  const guide = document.getElementById('muInfoModal');
+  const canvas = Module.canvas;
+  const panel = document.getElementById('muCharacter');
+  const panelButton = document.getElementById('muCharacterOpen');
+  const talk = document.getElementById('muTalk');
+  const pointsNode = document.getElementById('muPoints');
+  const zenNode = document.getElementById('muZen');
+  const stats = panel.querySelectorAll('[data-stat]');
+  const status = document.getElementById('muCharStatus');
+  let points = 0, zen = 0, pointPending = 0, zenPending = 0, nativePanel = false;
+  let worldPointer = false;
+  const hasWorldPointer = typeof Module._mu_world_pointer === 'function';
+  panelButton.hidden = typeof Module._mu_mobile_allocate !== 'function';
+  talk.hidden = typeof Module._mu_mobile_talk !== 'function';
+  let ready = false, stickId = null, pressed = null;
+  let x = 0, y = 0, stickTimer = 0, hintTimer = 0;
+  let canvasId = null, canvasDownAt = 0, canvasTimer = 0;
+
+  function active() {
+    return ready && !nativePanel && !panel.open && media.matches && !document.hidden &&
+      !keys.classList.contains('on') && !guide.classList.contains('open');
+  }
+
+  function sendStick() {
+    // Combat temporarily owns the legacy game's world-action cursor.
+    if (!pressed && stickId !== null) Module._mu_stick(x, y);
   }
 
   function place(ev) {
-    var box = stick.getBoundingClientRect();
-    var dx = ev.clientX - (box.left + box.width / 2);
-    var dy = ev.clientY - (box.top + box.height / 2);
-    var len = Math.sqrt(dx * dx + dy * dy);
-    var kx = 0, ky = 0;
-    lastX = 0;
-    lastY = 0;
-    if (len > 8) {
-      var clamped = Math.min(len, radius);
-      var s = clamped / len;
-      kx = dx * s;
-      ky = dy * s;
-      lastX = Math.round((dx / len) * (clamped / radius) * 100);
-      lastY = Math.round((dy / len) * (clamped / radius) * 100);
-    }
-    knob.style.transform = 'translate(' + kx + 'px,' + ky + 'px)';
-    stickSend();
+    const box = stick.getBoundingClientRect();
+    const dx = ev.clientX - (box.left + box.width / 2);
+    const dy = ev.clientY - (box.top + box.height / 2);
+    const distance = Math.hypot(dx, dy);
+    const radius = Math.max(1, (box.width - knob.offsetWidth) / 2 - 3);
+    const travel = distance < radius * .16 ? 0 : Math.min(distance, radius);
+    const scale = distance ? travel / distance : 0;
+    const kx = dx * scale, ky = dy * scale;
+    x = Math.round(kx * 100 / radius);
+    y = Math.round(ky * 100 / radius);
+    knob.style.transform = 'translate(' + kx + 'px, ' + ky + 'px)';
+    sendStick();
   }
 
-  function arm() {
-    if (timer) return;
-    timer = setInterval(stickSend, 40);
-  }
-
-  function disarm() {
-    lastX = 0;
-    lastY = 0;
+  function resetStick(ev) {
+    if (stickId === null || (ev && ev.pointerId !== stickId)) return;
+    const id = stickId;
+    stickId = null;
+    if (stick.hasPointerCapture(id)) stick.releasePointerCapture(id);
+    clearInterval(stickTimer);
+    if (!pressed) Module._mu_stick(0, 0);
     knob.style.transform = '';
-    stickSend();
-    if (timer) { clearInterval(timer); timer = 0; }
-    pid = -1;
+    x = y = 0;
   }
 
   stick.addEventListener('pointerdown', function (ev) {
+    if (ev.button !== 0 || stickId !== null || canvasId !== null || canvasTimer || !active()) return;
     ev.preventDefault();
-    ev.stopPropagation();
-    pid = ev.pointerId;
+    stick.setPointerCapture(ev.pointerId);
+    stickId = ev.pointerId;
     place(ev);
-    arm();
-    try { stick.setPointerCapture(ev.pointerId); } catch (e) { }
+    stickTimer = setInterval(sendStick, 40);
   });
 
   stick.addEventListener('pointermove', function (ev) {
-    if (ev.pointerId !== pid) return;
+    if (ev.pointerId !== stickId) return;
     ev.preventDefault();
     place(ev);
   });
 
-  stick.addEventListener('pointerup', function (ev) {
-    if (ev.pointerId !== pid) return;
-    ev.preventDefault();
-    disarm();
-  });
-
-  stick.addEventListener('pointercancel', disarm);
-
-  if (rbtn && !rbtn._mu) {
-    rbtn._mu = 1;
-    var rpid = -1;
-
-    function rsend(down) {
-      if (typeof Module !== 'undefined' && Module._mu_rbutton)
-        Module._mu_rbutton(down ? 1 : 0);
-    }
-
-    rbtn.addEventListener('pointerdown', function (ev) {
-      ev.preventDefault();
-      ev.stopPropagation();
-      rpid = ev.pointerId;
-      rbtn.classList.add('on');
-      rsend(1);
-      try { rbtn.setPointerCapture(ev.pointerId); } catch (e) { }
-    });
-
-    function rlift(ev) {
-      if (ev && ev.pointerId !== rpid) return;
-      rbtn.classList.remove('on');
-      rsend(0);
-      rpid = -1;
-    }
-
-    rbtn.addEventListener('pointerup', rlift);
-    rbtn.addEventListener('pointercancel', rlift);
+  for (const event of ['pointerup', 'pointercancel', 'lostpointercapture']) {
+    stick.addEventListener(event, resetStick);
   }
 
-  window.addEventListener('blur', function () {
-    disarm();
-    if (rbtn) {
-      rbtn.classList.remove('on');
-      if (typeof Module !== 'undefined' && Module._mu_rbutton) Module._mu_rbutton(0);
+  function endCombat(cancel, ev) {
+    if (!pressed || (ev && ev.pointerId !== pressed.id)) return;
+    const { id, button, mode } = pressed;
+    pressed = null;
+    button.classList.remove('on');
+    if (button.hasPointerCapture(id)) button.releasePointerCapture(id);
+    Module._mu_touch_combat(mode, cancel ? 2 : 0);
+  }
+
+  function cancelControls() {
+    resetStick();
+    endCombat(true);
+    releaseCanvas();
+    if (hasWorldPointer) Module._mu_world_pointer(2);
+    // Cancel a quick tap already queued for the next game tick, too.
+    Module._mu_touch_combat(0, 2);
+    clearTimeout(hintTimer);
+    hint.hidden = true;
+  }
+
+  function startCombat(mode) {
+    if (window.muAutoAttackActive) window.muToggleAutoAttack();
+    if (stickId !== null) Module._mu_stick(0, 0);
+    Module._mu_touch_combat(mode, 1);
+  }
+
+  function bindCombat(button, mode) {
+    button.addEventListener('pointerdown', function (ev) {
+      if (ev.button !== 0 || pressed || canvasId !== null || canvasTimer || !active() || button.disabled) return;
+      ev.preventDefault();
+      button.setPointerCapture(ev.pointerId);
+      pressed = { id: ev.pointerId, button, mode };
+      button.classList.add('on');
+      startCombat(mode);
+    });
+    button.addEventListener('pointerup', function (ev) { endCombat(false, ev); });
+    button.addEventListener('pointercancel', function (ev) { endCombat(true, ev); });
+    button.addEventListener('lostpointercapture', function (ev) { endCombat(true, ev); });
+    // Keyboard/accessibility activation emits a click without a pointer.
+    button.addEventListener('click', function (ev) {
+      if (ev.detail || pressed || !active() || button.disabled) return;
+      startCombat(mode);
+      Module._mu_touch_combat(mode, 0);
+    });
+  }
+
+  // Touch screens don't hold a synthetic mouse button between finger down
+  // and up. Deliver the actual gesture so even a quick menu/inventory tap
+  // lasts long enough to cross one legacy game tick.
+  function releaseCanvas() {
+    if (canvasId === null && !canvasTimer) return;
+    const id = canvasId;
+    canvasId = null;
+    clearTimeout(canvasTimer);
+    canvasTimer = 0;
+    if (id !== null && canvas.hasPointerCapture(id)) canvas.releasePointerCapture(id);
+    if (worldPointer) Module._mu_world_pointer(2);
+    else Module._mu_lbutton(0);
+    worldPointer = false;
+  }
+
+  function pointCanvas(ev) {
+    const box = canvas.getBoundingClientRect();
+    Module._mu_cursor(
+      Math.floor((ev.clientX - box.left) * 640 / box.width),
+      Math.floor((ev.clientY - box.top) * 480 / box.height)
+    );
+  }
+
+  canvas.addEventListener('pointerdown', function (ev) {
+    if (ev.pointerType !== 'touch' || canvasId !== null) return;
+    ev.preventDefault();
+    if (canvasTimer) return; // One touch click at a time.
+    resetStick();
+    endCombat(true);
+    Module._mu_touch_combat(0, 2);
+    canvas.setPointerCapture(ev.pointerId);
+    canvasId = ev.pointerId;
+    canvasDownAt = performance.now();
+    pointCanvas(ev);
+    worldPointer = hasWorldPointer && !!Module._mu_world_pointer(1);
+    if (!worldPointer) Module._mu_lbutton(1);
+  });
+  canvas.addEventListener('pointermove', function (ev) {
+    if (ev.pointerId !== canvasId) return;
+    pointCanvas(ev);
+    if (worldPointer) Module._mu_world_pointer(3);
+  });
+  canvas.addEventListener('pointerup', function (ev) {
+    if (ev.pointerId !== canvasId) return;
+    canvasId = null;
+    if (worldPointer) {
+      Module._mu_world_pointer(0);
+      worldPointer = false;
+    } else {
+      canvasTimer = setTimeout(releaseCanvas, Math.max(0, 75 - (performance.now() - canvasDownAt)));
     }
   });
+  for (const event of ['pointercancel', 'lostpointercapture']) {
+    canvas.addEventListener(event, function (ev) {
+      if (ev.pointerId === canvasId) releaseCanvas();
+    });
+  }
+
+  bindCombat(attack, 1);
+  bindCombat(skill, 2);
+  function refreshStatButtons() {
+    for (const button of stats) button.disabled = !points || !!pointPending;
+  }
+
+  window.muTouchCharacter = function (values) {
+    const previousPoints = points;
+    const previousZen = zen;
+    points = values[0];
+    zen = values[5];
+    pointsNode.textContent = points.toLocaleString();
+    zenNode.textContent = zen.toLocaleString();
+    for (let i = 0; i < stats.length; i++) {
+      document.getElementById('muStat' + i).value = values[i + 1];
+    }
+    if (pointPending && points < previousPoints) {
+      clearTimeout(pointPending);
+      pointPending = 0;
+      status.textContent = 'Point added.';
+    }
+    if (zenPending && zen > previousZen) {
+      clearTimeout(zenPending);
+      zenPending = 0;
+      status.textContent = 'Zen added.';
+    }
+    refreshStatButtons();
+  };
+
+  talk.addEventListener('click', function () {
+    if (!active()) return;
+    cancelControls();
+    if (!Module._mu_mobile_talk()) window.muShowToast('Move closer to an NPC, then tap Talk.');
+  });
+  panelButton.addEventListener('click', function () {
+    if (!active()) return;
+    cancelControls();
+    status.textContent = '';
+    panel.showModal();
+  });
+  panel.addEventListener('keydown', function (ev) { ev.stopPropagation(); });
+  panel.addEventListener('keyup', function (ev) { ev.stopPropagation(); });
+  panel.addEventListener('click', function (ev) {
+    const btn = ev.target.closest('button');
+    if (!btn || btn.disabled || !ready || nativePanel) return;
+    if (btn.hasAttribute('data-stat') && !pointPending) {
+      if (!Module._mu_mobile_allocate(Number(btn.dataset.stat))) return;
+      status.textContent = 'Adding one point…';
+      pointPending = setTimeout(function () {
+        pointPending = 0;
+        status.textContent = 'No point was confirmed.';
+        refreshStatButtons();
+      }, 1800);
+      refreshStatButtons();
+    }
+    if (btn.hasAttribute('data-zen-command')) {
+      const command = Number(btn.dataset.zenCommand);
+      if (zenPending || !Module._mu_mobile_zen(command, 10000)) {
+        status.textContent = 'Try again in a moment.';
+        return;
+      }
+      if (command === 1) {
+        status.textContent = 'Requesting 10,000 Zen…';
+        zenPending = setTimeout(function () {
+          zenPending = 0;
+          status.textContent = 'No Zen was added. Turn GM on first and check the game chat.';
+        }, 2000);
+      } else {
+        status.textContent = command === 2
+          ? 'Requested GM on. Wait a moment, then tap +10,000 Zen.'
+          : 'Requested GM off.';
+      }
+    }
+  });
+
+  window.muTouchState = function (canPlay, selectedSkill, gamePanelOpen) {
+    ready = !!canPlay;
+    nativePanel = !!gamePanelOpen;
+    controls.classList.toggle('panel-open', nativePanel);
+    controls.hidden = !ready;
+    skill.disabled = !selectedSkill;
+    skill.title = selectedSkill ? 'Cast the selected skill' : 'Select a learned skill in the game skill bar';
+    if (!ready || nativePanel) {
+      // Opening a shop must not cancel the game's pointer click that opened it.
+      resetStick();
+      endCombat(true);
+      if (panel.open) panel.close();
+    }
+  };
+
+  window.muTouchHint = function (safeZone) {
+    if (!active()) return;
+    hint.textContent = safeZone ? 'Leave the safe zone to fight' : 'Move closer to a monster';
+    hint.hidden = false;
+    clearTimeout(hintTimer);
+    hintTimer = setTimeout(function () { hint.hidden = true; }, 1800);
+  };
+
+  window.addEventListener('blur', cancelControls);
+  window.addEventListener('pagehide', cancelControls);
+  document.addEventListener('visibilitychange', function () {
+    if (document.hidden) cancelControls();
+  });
+  media.addEventListener('change', cancelControls);
+  const observer = new MutationObserver(function () {
+    if (!active()) cancelControls();
+  });
+  const opts = { attributes: true, attributeFilter: ['class'] };
+  observer.observe(keys, opts);
+  observer.observe(guide, opts);
 };
 
 // ── 2. Gamepad / Steam Deck Controller Support ─────────────────────────────
