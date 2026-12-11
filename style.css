@@ -1552,19 +1552,24 @@ html:has(.mu-modal.open) #muCharacterOpen { visibility: hidden; }
 .mu-char-header h2 { margin: 0; font-size: 21px; }
 .mu-char-summary { padding: 8px 0; color: #c9d7ee; flex-wrap: wrap; }
 .mu-char-summary b { color: #ffd991; }
-.mu-char-amount {
-  display: flex; justify-content: space-between; align-items: center;
-  gap: 12px; margin: 0 0 8px; color: #c9d7ee;
-}
-#muPointAmount {
-  box-sizing: border-box; width: 6em; min-height: 44px;
-  padding: 0 10px; border: 1px solid #667d9b; border-radius: 10px;
+#muPointForm input {
+  box-sizing: border-box; width: 100%; min-height: 44px;
+  padding: 0 9px; border: 1px solid #667d9b; border-radius: 10px;
   background: #1c283b; color: #e7efff; font: 600 16px system-ui, sans-serif;
   text-align: right;
 }
-#muPointAmount:focus-visible { outline: 2px solid #8ab3ef; }
+#muPointForm input:focus-visible { outline: 2px solid #8ab3ef; }
+.mu-char-col { color: #aabbd5; font-size: 12px; }
+.mu-char-col:not(:first-child) { text-align: right; }
+.mu-char-apply {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  margin-top: 8px;
+}
+#muPointTotal { color: #bfcfea; }
+#muPointTotal[data-invalid] { color: #ffbaab; }
+#muCharacter #muApplyPoints:not(:disabled) { background: #d4e4ff; color: #17223a; }
 .mu-char-stats {
-  display: grid; grid-template-columns: 1fr minmax(32px,auto) 44px;
+  display: grid; grid-template-columns: minmax(0, 1fr) minmax(42px, auto) 5em;
   align-items: center; gap: 3px 10px;
 }
 .mu-char-stats output { text-align: right; font-variant-numeric: tabular-nums; }
