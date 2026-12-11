@@ -3,11 +3,12 @@ const workerParams = (typeof self !== 'undefined' && self.location && self.locat
     ? new URLSearchParams(self.location.search) 
     : new URLSearchParams('');
 const TRACE_PACKETS = workerParams.get('debugPackets') === '1';
-const WORKER_VERSION = workerParams.get('v') || 'login116';
+const WORKER_VERSION = workerParams.get('v') || 'login117';
 
 importScripts(`muserver.js?v=${WORKER_VERSION}`);
 
 let Module = null;
+let soloPlayerIndex = -1;
 let tickTimer = null;
 let lastTickTime = performance.now();
 
@@ -416,6 +417,7 @@ self.onmessage = async function (e) {
         }
 
         case 'SWITCH_REALM': {
+            soloPlayerIndex = -1;
             clearVirtualSaves();
             const count = await importEncryptedSaves(payload?.saves);
             const mode = payload?.mode ?? 0;
@@ -442,6 +444,7 @@ self.onmessage = async function (e) {
         case 'CONNECT_PLAYER': {
             const ip = payload?.ip || '127.0.0.1';
             const playerIndex = Module.ccall('SoloServer_ConnectPlayer', 'number', ['string'], [ip]);
+            soloPlayerIndex = playerIndex;
             self.postMessage({
                 type: 'PLAYER_CONNECTED',
                 playerIndex: playerIndex,
@@ -454,10 +457,19 @@ self.onmessage = async function (e) {
         case 'DISCONNECT_PLAYER': {
             const index = payload?.index || 0;
             Module._SoloServer_DisconnectPlayer(index);
+            soloPlayerIndex = -1;
             self.postMessage({
                 type: 'PLAYER_DISCONNECTED',
                 index: index
             });
+            break;
+        }
+
+        case 'LEARN_CLASS_SKILLS': {
+            const learned = soloPlayerIndex >= 0 && typeof Module._SoloServer_LearnClassSkills === 'function'
+                ? Module._SoloServer_LearnClassSkills(soloPlayerIndex)
+                : -1;
+            self.postMessage({ type: 'CLASS_SKILLS_RESULT', id: payload?.id, learned });
             break;
         }
 

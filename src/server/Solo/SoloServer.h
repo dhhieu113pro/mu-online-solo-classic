@@ -39,6 +39,7 @@ SOLO_API int  SoloServer_GetMonsterCount();
 
 // Immediately flush in-memory state (inventory, character stats, warehouse) for all active players to disk
 SOLO_API int  SoloServer_SaveAll();
+SOLO_API int  SoloServer_LearnClassSkills(int playerIndex);
 
 // Difficulty management (0: Easy, 1: Medium, 2: Hard)
 SOLO_API void SoloServer_SetDifficulty(int mode);

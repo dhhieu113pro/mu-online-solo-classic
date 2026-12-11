@@ -4,7 +4,7 @@
  * ============================================================================
  */
 
-const BUILD_VERSION = window.BUILD_VERSION = 'login116';
+const BUILD_VERSION = window.BUILD_VERSION = 'login117';
 
 // ── 1. Virtual Touch Controls & On-Screen Keyboard ──────────────────────────
 
@@ -102,6 +102,8 @@ window.muInstallTouch = function () {
   const zenNode = document.getElementById('muZen');
   const stats = panel.querySelectorAll('[data-stat]');
   const status = document.getElementById('muCharStatus');
+  const learnSkills = document.getElementById('muLearnSkills');
+  const skillStatus = document.getElementById('muLearnStatus');
   let points = 0, zen = 0, pointPending = 0, zenPending = 0, nativePanel = false;
   let worldPointer = false;
   const hasWorldPointer = typeof Module._mu_world_pointer === 'function';
@@ -310,6 +312,22 @@ window.muInstallTouch = function () {
     status.textContent = '';
     panel.showModal();
   });
+  learnSkills.addEventListener('click', async function () {
+    if (!ready || nativePanel || learnSkills.disabled) return;
+    learnSkills.disabled = true;
+    skillStatus.textContent = 'Learning class skills…';
+    try {
+      const count = await window.soloBridge.learnClassSkills();
+      skillStatus.textContent = count === 0
+        ? 'No new skills available for this class and evolution.'
+        : (count === 1 ? 'Learned 1 skill. Pick it in the skill bar.'
+          : 'Learned ' + count + ' skills. Pick one in the skill bar.');
+    } catch (err) {
+      skillStatus.textContent = err.message;
+    } finally {
+      learnSkills.disabled = false;
+    }
+  });
   panel.addEventListener('keydown', function (ev) { ev.stopPropagation(); });
   panel.addEventListener('keyup', function (ev) { ev.stopPropagation(); });
   panel.addEventListener('click', function (ev) {
@@ -512,6 +530,7 @@ window.muInstallAudio = function () {
   var currentRealm = 0;
   var pendingConnectRealm = null;
   var incomingQueue = [];
+  let skillRequest = null, nextSkillRequestId = 0;
 
   function getSaveKey(realm) {
     return 'mu_solo_realm_' + (realm !== undefined ? realm : currentRealm) + '_vault';
@@ -568,6 +587,14 @@ window.muInstallAudio = function () {
           const r = pendingConnectRealm;
           pendingConnectRealm = null;
           window.soloBridge.connect(r);
+        }
+      } else if (msg.type === 'CLASS_SKILLS_RESULT') {
+        if (skillRequest && skillRequest.id === msg.id) {
+          const { resolve, reject, timer } = skillRequest;
+          skillRequest = null;
+          clearTimeout(timer);
+          if (msg.learned >= 0) resolve(msg.learned);
+          else reject(new Error('Enter the world and close any shop before learning skills.'));
         }
       } else if (msg.type === 'PACKET_FROM_SERVER') {
         deliverPacketToClient(msg.data instanceof Uint8Array ? msg.data : new Uint8Array(msg.data));
@@ -707,6 +734,19 @@ window.muInstallAudio = function () {
     },
     getRealm: function () {
       return currentRealm;
+    },
+    learnClassSkills: function () {
+      if (!worker || !workerReady) return Promise.reject(new Error('The solo game is not ready.'));
+      if (skillRequest) return Promise.reject(new Error('A skill request is already in progress.'));
+      return new Promise((resolve, reject) => {
+        const id = ++nextSkillRequestId;
+        const timer = setTimeout(() => {
+          skillRequest = null;
+          reject(new Error('No reply from the game. Try again.'));
+        }, 4000);
+        skillRequest = { id, timer, resolve, reject };
+        worker.postMessage({ action: 'LEARN_CLASS_SKILLS', payload: { id } });
+      });
     },
     saveNow: function () {
       if (worker && workerReady) {

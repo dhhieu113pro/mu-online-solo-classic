@@ -1557,6 +1557,6 @@ kbd {
 .mu-char-solo summary { cursor: pointer; padding: 5px 0; }
 .mu-char-solo p, #muCharStatus { margin: 6px 0; }
 .mu-char-actions { flex-wrap: wrap; justify-content: flex-start; }
-#muCharStatus:empty { display: none; }
+#muCharStatus:empty, #muLearnStatus:empty { display: none; }
 #muCombat.panel-open #muStick, #muCombat.panel-open .mu-action-cluster,
 #muCombat.panel-open #muTalk, #muCombat.panel-open #muCharacterOpen { visibility: hidden; }

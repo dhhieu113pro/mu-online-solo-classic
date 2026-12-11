@@ -60,7 +60,7 @@ if errorlevel 1 (
 )
 echo LINK_OK
 
-powershell -NoProfile -File "%CLIENT_DIR%\patch-login-page.ps1" -Token login116
+powershell -NoProfile -File "%CLIENT_DIR%\patch-login-page.ps1" -Token login117
 if errorlevel 1 (
   echo PATCH_FAIL
   exit /b 1

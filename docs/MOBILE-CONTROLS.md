@@ -20,6 +20,11 @@ window. Landscape gives the controls the most room.
   or Energy and see your current Zen. The solo testing section uses the
   existing `/gm` and `/addmoney` commands for optional test funds. Tap **GM on**,
   then **+10,000 Zen**, then **GM off** when done.
+- Tap **Learn class skills** in Solo testing to learn all currently eligible
+  permanent skills without finding their books or orbs. No GM toggle is
+  needed. The game keeps class and evolution restrictions, and equipment
+  skills still come from equipment. Choose a learned skill in the usual
+  skill bar. Repeating the button never adds duplicates.
 - The Guide, on-screen keyboard, and leaving the tab cancel held touch
   inputs. Desktop mouse/keyboard and gamepad controls are unchanged.
 

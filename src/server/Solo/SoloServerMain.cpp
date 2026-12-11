@@ -16,6 +16,7 @@
 #include "SoloDifficulty.h"
 #include "PacketManager.h"
 #include "DSProtocol.h"
+#include "SkillManager.h"
 
 // Define SOLO_TRACE_PACKETS for verbose protocol tracing in diagnostic builds.
 // Per-packet printf/flush otherwise floods the worker/main-thread message queue.
@@ -271,6 +272,53 @@ SOLO_API int SoloServer_SaveAll()
 	}
 	LogAdd(LOG_BLUE, "[SoloServer] SoloServer_SaveAll completed: %d active player(s) flushed to disk", savedCount);
 	return savedCount;
+}
+
+SOLO_API int SoloServer_LearnClassSkills(int playerIndex)
+{
+	if (!g_SoloServerInitialized || !gObjIsConnectedGP(playerIndex))
+	{
+		return -1;
+	}
+
+	LPOBJ player = &gObj[playerIndex];
+	if (player->Type != OBJECT_USER || !player->Live || player->Interface.use != 0)
+	{
+		return -1;
+	}
+
+	// Permanent spells and orb skills, plus the starter spell. Do not grant
+	// NPC, weapon-option, shield or pet skills independently of their gear.
+	static constexpr int learnable[] = {
+		SKILL_POISON, SKILL_METEORITE, SKILL_LIGHTNING, SKILL_FIRE_BALL,
+		SKILL_FLAME, SKILL_TELEPORT, SKILL_ICE, SKILL_TWISTER,
+		SKILL_EVIL_SPIRIT, SKILL_HELL_FIRE, SKILL_POWER_WAVE, SKILL_AQUA_BEAM,
+		SKILL_BLAST, SKILL_INFERNO, SKILL_TELEPORT_ALLY, SKILL_MANA_SHIELD,
+		SKILL_ENERGY_BALL, SKILL_HEAL, SKILL_GREATER_DEFENSE, SKILL_GREATER_DAMAGE,
+		SKILL_SUMMON1, SKILL_SUMMON2, SKILL_SUMMON3, SKILL_SUMMON4,
+		SKILL_SUMMON5, SKILL_SUMMON6, SKILL_SUMMON7, SKILL_TWISTING_SLASH,
+		SKILL_RAGEFUL_BLOW, SKILL_DEATH_STAB, SKILL_IMPALE, SKILL_GREATER_LIFE,
+		SKILL_ICE_ARROW, SKILL_PENETRATION, SKILL_FIRE_SLASH
+	};
+	int learned = 0;
+	for (int skill : learnable)
+	{
+		// AddSkill enforces class, evolution, level and energy and skips
+		// already-known skills. Normal mana and equipment checks still apply.
+		const int slot = gSkillManager.AddSkill(player, skill, 0);
+		if (slot < 0)
+		{
+			continue;
+		}
+		gSkillManager.GCSkillAddSend(playerIndex, static_cast<BYTE>(slot), skill, 0);
+		++learned;
+	}
+	if (learned > 0)
+	{
+		gObjFixInventoryPointer(playerIndex);
+		GDCharacterInfoSaveSend(playerIndex);
+	}
+	return learned;
 }
 
 SOLO_API int SoloServer_GetPlayerCount()
