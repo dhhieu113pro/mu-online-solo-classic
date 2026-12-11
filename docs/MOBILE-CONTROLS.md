@@ -17,9 +17,9 @@ window. Landscape gives the controls the most room.
   item underneath it. Touch combat controls hide while the shop or bag is
   open so the item grid stays tappable.
 - On desktop or mobile, open **Character** in the top right to spend earned points on Strength, Agility, Vitality
-  or Energy and see your current Zen. Set **Points per tap** before tapping
-  a stat’s **+** to allocate multiple points. Each point must be confirmed by
-  the game before the next is sent; closing the sheet stops unsent points.
+  or Energy and see your current Zen. Enter points in each **Add** box, then
+  press **Apply points** once. The total is checked before sending anything.
+  The game confirms each point; closing the sheet stops any unsent points.
   The solo testing section uses the existing `/gm` and `/addmoney` commands for optional test funds. Tap **GM on**,
   then **+10,000 Zen**, then **GM off** when done.
 - Tap **Learn class skills** in Solo testing to learn all currently eligible
