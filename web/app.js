@@ -4,7 +4,7 @@
  * ============================================================================
  */
 
-const BUILD_VERSION = window.BUILD_VERSION = 'login117';
+const BUILD_VERSION = window.BUILD_VERSION = 'login118';
 
 // ── 1. Virtual Touch Controls & On-Screen Keyboard ──────────────────────────
 
@@ -101,10 +101,12 @@ window.muInstallTouch = function () {
   const pointsNode = document.getElementById('muPoints');
   const zenNode = document.getElementById('muZen');
   const stats = panel.querySelectorAll('[data-stat]');
+  const pointAmount = document.getElementById('muPointAmount');
   const status = document.getElementById('muCharStatus');
   const learnSkills = document.getElementById('muLearnSkills');
   const skillStatus = document.getElementById('muLearnStatus');
-  let points = 0, zen = 0, pointPending = 0, zenPending = 0, nativePanel = false;
+  let points = 0, zen = 0, pointBatch = null, zenPending = 0, nativePanel = false;
+  let statValues = [0, 0, 0, 0];
   let worldPointer = false;
   const hasWorldPointer = typeof Module._mu_world_pointer === 'function';
   panelButton.hidden = typeof Module._mu_mobile_allocate !== 'function';
@@ -274,24 +276,62 @@ window.muInstallTouch = function () {
 
   bindCombat(attack, 1);
   bindCombat(skill, 2);
+  const statNames = ['Strength', 'Agility', 'Vitality', 'Energy'];
+
   function refreshStatButtons() {
-    for (const button of stats) button.disabled = !points || !!pointPending;
+    pointAmount.disabled = !!pointBatch;
+    for (const button of stats) button.disabled = !points || !!pointBatch;
+  }
+
+  function finishPointBatch(batch, completed) {
+    if (pointBatch !== batch) return;
+    clearTimeout(batch.timer);
+    pointBatch = null;
+    const count = batch.confirmed;
+    status.textContent = completed
+      ? 'Added ' + count + (count === 1 ? ' point to ' : ' points to ') + statNames[batch.stat] + '.'
+      : (count ? 'Stopped after ' + count + ' of ' + batch.total + ' points. Check the totals before retrying.'
+        : 'No point was confirmed. Check the totals before retrying.');
+    refreshStatButtons();
+  }
+
+  function sendNextPoint(batch) {
+    if (pointBatch !== batch) return;
+    if (!panel.open || !ready || nativePanel || document.hidden || !points) {
+      finishPointBatch(batch, false);
+      return;
+    }
+    batch.before = statValues[batch.stat];
+    batch.waiting = true;
+    if (!Module._mu_mobile_allocate(batch.stat)) {
+      finishPointBatch(batch, false);
+      return;
+    }
+    // This legacy protocol confirms one stat point at a time. Never send a
+    // second request or retry a timed-out request before the first is confirmed.
+    batch.timer = setTimeout(() => finishPointBatch(batch, false), 2500);
   }
 
   window.muTouchCharacter = function (values) {
-    const previousPoints = points;
     const previousZen = zen;
     points = values[0];
     zen = values[5];
+    statValues = values.slice(1, 5);
     pointsNode.textContent = points.toLocaleString();
     zenNode.textContent = zen.toLocaleString();
     for (let i = 0; i < stats.length; i++) {
-      document.getElementById('muStat' + i).value = values[i + 1];
+      document.getElementById('muStat' + i).value = statValues[i];
     }
-    if (pointPending && points < previousPoints) {
-      clearTimeout(pointPending);
-      pointPending = 0;
-      status.textContent = 'Point added.';
+    const batch = pointBatch;
+    if (batch && batch.waiting && statValues[batch.stat] > batch.before) {
+      clearTimeout(batch.timer);
+      batch.waiting = false;
+      batch.confirmed++;
+      if (batch.confirmed === batch.total) finishPointBatch(batch, true);
+      else {
+        status.textContent = 'Adding points: ' + batch.confirmed + ' of ' + batch.total + '…';
+        batch.timer = setTimeout(() => sendNextPoint(batch), 0);
+      }
     }
     if (zenPending && zen > previousZen) {
       clearTimeout(zenPending);
@@ -328,20 +368,29 @@ window.muInstallTouch = function () {
       learnSkills.disabled = false;
     }
   });
+  panel.addEventListener('close', function () {
+    if (pointBatch) finishPointBatch(pointBatch, false);
+  });
   panel.addEventListener('keydown', function (ev) { ev.stopPropagation(); });
   panel.addEventListener('keyup', function (ev) { ev.stopPropagation(); });
   panel.addEventListener('click', function (ev) {
     const btn = ev.target.closest('button');
     if (!btn || btn.disabled || !ready || nativePanel) return;
-    if (btn.hasAttribute('data-stat') && !pointPending) {
-      if (!Module._mu_mobile_allocate(Number(btn.dataset.stat))) return;
-      status.textContent = 'Adding one point…';
-      pointPending = setTimeout(function () {
-        pointPending = 0;
-        status.textContent = 'No point was confirmed.';
-        refreshStatButtons();
-      }, 1800);
+    if (btn.hasAttribute('data-stat') && !pointBatch) {
+      const raw = pointAmount.value.trim();
+      const amount = Number(raw);
+      if (!/^[0-9]{1,5}$/.test(raw) || amount < 1 || amount > points) {
+        status.textContent = 'Enter a whole number from 1 to ' + points.toLocaleString() + '.';
+        pointAmount.focus();
+        return;
+      }
+      const batch = pointBatch = {
+        stat: Number(btn.dataset.stat), total: amount, confirmed: 0,
+        waiting: false, timer: 0
+      };
+      status.textContent = amount === 1 ? 'Adding one point…' : 'Adding points: 0 of ' + amount + '…';
       refreshStatButtons();
+      sendNextPoint(batch);
     }
     if (btn.hasAttribute('data-zen-command')) {
       const command = Number(btn.dataset.zenCommand);
