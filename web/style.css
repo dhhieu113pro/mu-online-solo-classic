@@ -1508,7 +1508,7 @@ kbd {
 }
 
 
-/* Phone character sheet: real stats and balance, with thumb-sized buttons. */
+/* Shared character sheet and separate mobile-only NPC button. */
 #muCharacterOpen, #muTalk {
   position: fixed;
   top: max(56px, calc(46px + env(safe-area-inset-top)));
@@ -1518,6 +1518,11 @@ kbd {
   padding: 0 13px;
 }
 #muTalk { right: auto; left: calc(14px + env(safe-area-inset-left)); }
+@media (pointer: fine) and (min-width: 901px) {
+  #muCharacterOpen { right: calc(12px + env(safe-area-inset-right)); }
+}
+html:has(#muKeys.on) #muCharacterOpen,
+html:has(.mu-modal.open) #muCharacterOpen { visibility: hidden; }
 #muCharacterOpen, #muTalk, #muCharacter button {
   border: 1px solid #667d9b;
   border-radius: 10px;
@@ -1570,4 +1575,4 @@ kbd {
 .mu-char-actions { flex-wrap: wrap; justify-content: flex-start; }
 #muCharStatus:empty, #muLearnStatus:empty { display: none; }
 #muCombat.panel-open #muStick, #muCombat.panel-open .mu-action-cluster,
-#muCombat.panel-open #muTalk, #muCombat.panel-open #muCharacterOpen { visibility: hidden; }
+#muCombat.panel-open #muTalk { visibility: hidden; }

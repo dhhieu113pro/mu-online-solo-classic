@@ -16,7 +16,7 @@ window. Landscape gives the controls the most room.
   NPC and tap **Talk**. A merchant tap opens the shop without selecting an
   item underneath it. Touch combat controls hide while the shop or bag is
   open so the item grid stays tappable.
-- Open **Character** to spend earned points on Strength, Agility, Vitality
+- On desktop or mobile, open **Character** in the top right to spend earned points on Strength, Agility, Vitality
   or Energy and see your current Zen. Set **Points per tap** before tapping
   a stat’s **+** to allocate multiple points. Each point must be confirmed by
   the game before the next is sent; closing the sheet stops unsent points.

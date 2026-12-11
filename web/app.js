@@ -4,7 +4,7 @@
  * ============================================================================
  */
 
-const BUILD_VERSION = window.BUILD_VERSION = 'login119';
+const BUILD_VERSION = window.BUILD_VERSION = 'login120';
 
 // Register before the WASM keyboard handler. The legacy client captures at
 // window level and prevents browser editing unless we stop it here.
@@ -118,15 +118,19 @@ window.muInstallTouch = function () {
   let statValues = [0, 0, 0, 0];
   let worldPointer = false;
   const hasWorldPointer = typeof Module._mu_world_pointer === 'function';
-  panelButton.hidden = typeof Module._mu_mobile_allocate !== 'function';
+  const canAllocate = typeof Module._mu_mobile_allocate === 'function';
   talk.hidden = typeof Module._mu_mobile_talk !== 'function';
   let ready = false, stickId = null, pressed = null;
   let x = 0, y = 0, stickTimer = 0, hintTimer = 0;
   let canvasId = null, canvasDownAt = 0, canvasTimer = 0;
 
-  function active() {
-    return ready && !nativePanel && !panel.open && media.matches && !document.hidden &&
+  function canUseWorldControls() {
+    return ready && !nativePanel && !panel.open && !document.hidden &&
       !keys.classList.contains('on') && !guide.classList.contains('open');
+  }
+
+  function active() {
+    return media.matches && canUseWorldControls();
   }
 
   function sendStick() {
@@ -356,7 +360,7 @@ window.muInstallTouch = function () {
     if (!Module._mu_mobile_talk()) window.muShowToast('Move closer to an NPC, then tap Talk.');
   });
   panelButton.addEventListener('click', function () {
-    if (!active()) return;
+    if (!canAllocate || !canUseWorldControls()) return;
     cancelControls();
     status.textContent = '';
     panel.showModal();
@@ -426,6 +430,7 @@ window.muInstallTouch = function () {
     nativePanel = !!gamePanelOpen;
     controls.classList.toggle('panel-open', nativePanel);
     controls.hidden = !ready;
+    panelButton.hidden = !canAllocate || !ready || nativePanel;
     skill.disabled = !selectedSkill;
     skill.title = selectedSkill ? 'Cast the selected skill' : 'Select a learned skill in the game skill bar';
     if (!ready || nativePanel) {
