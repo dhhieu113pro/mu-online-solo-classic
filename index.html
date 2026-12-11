@@ -59,7 +59,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800;900&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="style.css?v=pages117a">
+    <link rel="stylesheet" href="style.css?v=pages118">
   </head>
   <body>
     <!-- Fullscreen MU Preloader -->
@@ -658,12 +658,17 @@
         <span><b id="muPoints">0</b> unspent points</span>
         <span><b id="muZen">0</b> Zen</span>
       </div>
+      <label class="mu-char-amount" for="muPointAmount">
+        <span>Points per tap</span>
+        <input id="muPointAmount" type="text" inputmode="numeric" pattern="[0-9]+" maxlength="5" value="1" autocomplete="off">
+      </label>
       <div class="mu-char-stats">
         <span>Strength</span><output id="muStat0">0</output><button type="button" data-stat="0" aria-label="Add strength" disabled>+</button>
         <span>Agility</span><output id="muStat1">0</output><button type="button" data-stat="1" aria-label="Add agility" disabled>+</button>
         <span>Vitality</span><output id="muStat2">0</output><button type="button" data-stat="2" aria-label="Add vitality" disabled>+</button>
         <span>Energy</span><output id="muStat3">0</output><button type="button" data-stat="3" aria-label="Add energy" disabled>+</button>
       </div>
+      <p id="muCharStatus" role="status"></p>
       <details class="mu-char-solo">
         <summary>Solo testing</summary>
         <p>Game master mode is required to add test Zen. It changes only this solo save.</p>
@@ -675,7 +680,6 @@
         </div>
         <p id="muLearnStatus" role="status"></p>
       </details>
-      <p id="muCharStatus" role="status"></p>
     </dialog>
     <button id="muKeyBtn" type="button" aria-label="Keyboard">
       <svg width="26" height="18" viewBox="0 0 26 18" fill="none" stroke="currentColor" stroke-width="1.6">
@@ -743,15 +747,15 @@
     </div>
 
     <!-- Unthrottled Background Worker Timer (AFK Progression Support) -->
-    <script src="bg_timer.js?v=pages117a"></script>
+    <script src="bg_timer.js?v=pages118"></script>
 
     <!-- Preloader Lifecycle & Dynamic Particles -->
-    <script src="preloader.js?v=pages117a"></script>
+    <script src="preloader.js?v=pages118"></script>
 
     <!-- Application Controller & Client/Server Worker Bridge -->
-    <script src="app.js?v=pages117a"></script>
+    <script src="app.js?v=pages118"></script>
 
     <!-- WebGL2 WebAssembly Game Client Core -->
-    <script async type="text/javascript" src="shell_login.js?t=pages117a"></script>
+    <script async type="text/javascript" src="shell_login.js?t=pages118"></script>
   </body>
 </html>
