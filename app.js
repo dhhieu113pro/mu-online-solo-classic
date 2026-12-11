@@ -4,7 +4,16 @@
  * ============================================================================
  */
 
-const BUILD_VERSION = window.BUILD_VERSION = 'pages118';
+const BUILD_VERSION = window.BUILD_VERSION = 'pages119';
+
+// Register before the WASM keyboard handler. The legacy client captures at
+// window level and prevents browser editing unless we stop it here.
+function keepCharacterKeysInBrowser(event) {
+  const panel = document.getElementById('muCharacter');
+  if (panel?.open && panel.contains(event.target)) event.stopImmediatePropagation();
+}
+window.addEventListener('keydown', keepCharacterKeysInBrowser, true);
+window.addEventListener('keyup', keepCharacterKeysInBrowser, true);
 
 // ── 1. Virtual Touch Controls & On-Screen Keyboard ──────────────────────────
 
